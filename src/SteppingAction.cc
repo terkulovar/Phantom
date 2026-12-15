@@ -1,4 +1,3 @@
-
 //
 // ********************************************************************
 // * License and Disclaimer                                           *
@@ -42,6 +41,7 @@
 #include "G4GeneralParticleSource.hh"
 #include "G4Run.hh"
 #include "G4TouchableHistory.hh"
+#include "G4Neutron.hh"
 
 using namespace std;
 
@@ -69,160 +69,122 @@ void MySteppingAction::UserSteppingAction(const G4Step* step)
   G4Track* theTrack = step->GetTrack ();
   G4String name = theTrack->GetDefinition()->GetParticleName();
   G4VPhysicalVolume* volume = theTrack->GetVolume();
-  G4ThreeVector vector = step->GetPreStepPoint()->GetPosition();
-  G4ThreeVector moment = theTrack->GetMomentum();
-  G4double kinetic_energy = step->GetPreStepPoint()->GetKineticEnergy();
-//  G4Material* material = volume->GetLogicalVolume()->GetMaterial();
-//  G4String name = theTrack->GetDefinition()->GetParticleName();
-//  G4String name1;
-//  if ( theTrack->GetDynamicParticle()->GetPrimaryParticle() )
-//  {
-//   G4double energy_prim = theTrack->GetDynamicParticle()->GetPrimaryParticle()->GetTotalEnergy();
-//   name1  = theTrack->GetDynamicParticle()->GetPrimaryParticle()->GetG4code()->GetParticleName();
-//  }
-  const auto generatorAction = static_cast<const PrimaryGeneratorAction*>(
-    G4RunManager::GetRunManager()->GetUserPrimaryGeneratorAction());
-  G4double Energy;
-  G4ThreeVector my_dir, my_pos;
-  const  G4GeneralParticleSource* particleGun;
-  if (generatorAction)
-  {
-   particleGun = generatorAction->GetParticleGun();
-   my_dir = generatorAction->GetParticleGun()->GetParticleMomentumDirection();
-   my_pos = generatorAction->GetParticleGun()->GetParticlePosition();
-   Energy = particleGun->GetParticleEnergy();
-  }
-
-//  G4double xi, yi, zi, xi_post, yi_post, zi_post;
-//  xi = step->GetPreStepPoint()->GetPosition().x();
-//  yi = step->GetPreStepPoint()->GetPosition().y();
-//  zi=  step->GetPreStepPoint()->GetPosition().z();
-//  xi_post = step->GetPostStepPoint()->GetPosition().x();
-//  yi_post = step->GetPostStepPoint()->GetPosition().y();
-//  zi_post = step->GetPostStepPoint()->GetPosition().z();
-//  G4double mystep = sqrt((xi_post-xi)*(xi_post-xi)+(yi_post-yi)*(yi_post-yi)+(zi_post-zi)*(zi_post-zi));
-//  const G4String& procName = step->GetPreStepPoint()->GetProcessDefinedStep()->GetProcessName();
-//  cout<<"step volume name copy mass/g "<<volume->GetName()<<" "<<copyNo
-//  <<" "<<volume->GetLogicalVolume()->GetName()<<" "<<volume->GetLogicalVolume()->GetMass()/g<<endl;
-  G4int evId = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
-//  const auto generatorAction = static_cast<const PrimaryGeneratorAction*>(
-//   G4RunManager::GetRunManager()->GetUserPrimaryGeneratorAction());
-//  if (generatorAction)
-//  {
-//   const G4GeneralParticleSource* particleGun = generatorAction->GetParticleGun();
-//   Energy = particleGun->GetParticleEnergy();
-//  }
-  G4AnalysisManager *man = G4AnalysisManager::Instance();
-  const G4Run* aRun = G4RunManager::GetRunManager()->GetCurrentRun();
-//   G4int nevents = aRun->GetNumberOfEvent();
-  G4int nevents = aRun->GetNumberOfEventToBeProcessed();
-//  cout<<"!!!!!!!!!!!!!!!!!!!!!!!events "<<nevents<<endl;
-  G4double mass;
-  G4double QF;
-  G4double L = (edepStep/CLHEP::MeV)/(stepl/cm);
-//  G4double L = (edepStep/CLHEP::MeV)/(mystep/cm);
-  if ( L < 100 ) QF = 1;
-  else if ( L > 100 && L <1000 ) QF = 0.32*L/10. - 2.2;
-  else if (L > 1000 ) QF = 300*pow(L/10.,-0.5);
-
-  if ( G4StrUtil::contains(name,"neutron") )
-  {
-   if ( kinetic_energy/CLHEP::MeV < 0.01) 
-    QF = 2.5;
-   if ( kinetic_energy/CLHEP::MeV < 1 && kinetic_energy/CLHEP::MeV > 0.01 )
-    QF = 2.5 + 18.2*exp( -log(kinetic_energy/CLHEP::MeV)*log(kinetic_energy/CLHEP::MeV)/6. );
-   if ( kinetic_energy/CLHEP::MeV > 1 && kinetic_energy/CLHEP::MeV < 50 )
-    QF = 5.0 + 17.0*exp( -log(2.0*kinetic_energy/CLHEP::MeV)*log(2.0*kinetic_energy/CLHEP::MeV)/6. );
-   if ( kinetic_energy/CLHEP::MeV > 50 )
-    QF = 2.5 + 3.5*exp( -log(0.04*kinetic_energy/CLHEP::MeV)*log(0.04*kinetic_energy/CLHEP::MeV)/6. );
-  }
-
-
-  G4double mass1 = detector->GetTotalMass()*g;
-
   std::map<G4int, G4double> OrganMass = fTetData->GetMassMap();
   G4int copyNo = step->GetPreStepPoint()->GetTouchable()->GetCopyNumber();
   G4int materialNo = fTetData->GetMaterialIndex(copyNo);
   G4String str = fTetData->GetMaterial(materialNo)->GetName();
   G4String str1 = volume->GetName();
-
-  if ( G4StrUtil::contains(str1,"wholePhantom") )
+/*******************************************\
+  G4VPhysicalVolume* postVol = step->GetPostStepPoint()->GetPhysicalVolume();
+  if (postVol)
   {
-   G4double edep1 = ((edepStep/CLHEP::eV)*e_SI)/(mass1/kg);
-   fEventAction->AddPhantom( edep1, edep1*QF, vector.z() );
-//   cout<<"Phantom mass "<<mass1<<" "<<mass1/kg<<" "<<mass1/g<<endl;
+   G4String str2 = postVol->GetName();
+//   cout<<"vol post "<<str1<<" "<<str2<<endl;
+   if ( G4StrUtil::contains(str1,"PhantomPhysical") && G4StrUtil::contains(str2,"wholePhantom") && G4StrUtil::contains(name,"neutron") )
+   {
+//    cout<<"here"<<endl;
+    theTrack->SetTrackStatus(fKillTrackAndSecondaries);
+    return;
+   }
   }
-
-
-  if ( G4StrUtil::contains(str1,"wholePhantom") && !G4StrUtil::contains(str, "Skin") && !G4StrUtil::contains(str, "Muscle") 
-       && !G4StrUtil::contains(str, "RST") && !G4StrUtil::contains(str, "Femora") && !G4StrUtil::contains(str, "Pelvis") 
-       && !G4StrUtil::contains(str, "Blood") && !G4StrUtil::contains(str, "Salivary") )
-//  if ( G4StrUtil::contains(str, "Stomach") || G4StrUtil::contains(str, "Skin") || G4StrUtil::contains(str, "Brain")
-//       || G4StrUtil::contains(str, "Spleen") || G4StrUtil::contains(str, "Testis") || G4StrUtil::contains(str, "Eye") 
-//       || G4StrUtil::contains(str, "Kidney") || G4StrUtil::contains(str, "Liver") || G4StrUtil::contains(str, "Heart")
-//       || G4StrUtil::contains(str, "Prostate") || G4StrUtil::contains(str, "Thymus") || G4StrUtil::contains(str, "Ureter")
-//       || G4StrUtil::contains(str, "Spinal"))
+\***********************************************/
+  if ( G4StrUtil::contains(str1,"wholePhantom") && !G4StrUtil::contains(str, "Muscle")
+       && !G4StrUtil::contains(str, "RST") && !G4StrUtil::contains(str, "Femora")
+       && !G4StrUtil::contains(str, "Salivary") )
   {
+   G4double mass;
+   G4double mass1 = detector->GetTotalMass()*g;
    mass = OrganMass[materialNo];
-   
-//   G4double edep1 = ((edepStep/CLHEP::eV)*e_SI)/(OrganMass[materialNo]/kg);
-   G4double edep1 = ((edepStep/CLHEP::eV)*e_SI)/(mass/kg);
+   G4ThreeVector vector = step->GetPreStepPoint()->GetPosition();
+   G4ThreeVector moment = theTrack->GetMomentum();
+   G4double kinetic_energy = step->GetPreStepPoint()->GetKineticEnergy();
+   const auto generatorAction = static_cast<const PrimaryGeneratorAction*>(
+   G4RunManager::GetRunManager()->GetUserPrimaryGeneratorAction());
+   G4double Energy;
+   G4ThreeVector my_dir, my_pos;
+   const  G4GeneralParticleSource* particleGun;
+   if (generatorAction)
+   {
+    particleGun = generatorAction->GetParticleGun();
+    my_dir = generatorAction->GetParticleGun()->GetParticleMomentumDirection();
+    my_pos = generatorAction->GetParticleGun()->GetParticlePosition();
+    Energy = particleGun->GetParticleEnergy();
+   }
 
-//   if ( G4StrUtil::contains(name,"neutron") )
+   G4int evId = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
+   G4AnalysisManager *man = G4AnalysisManager::Instance();
+   const G4Run* aRun = G4RunManager::GetRunManager()->GetCurrentRun();
+   G4int nevents = aRun->GetNumberOfEventToBeProcessed();
+   G4double QF;
+   G4double L = (edepStep/CLHEP::MeV)/(stepl/cm);
+   if ( L < 100 ) QF = 1;
+   else if ( L > 100 && L <1000 ) QF = 0.32*L/10. - 2.2;
+   else if (L > 1000 ) QF = 300*pow(L/10.,-0.5);
+
+/********************************************/
+   if ( theTrack->GetDefinition() == G4Neutron::Definition() )
+   {
+    if ( kinetic_energy/CLHEP::MeV < 0.01)
+     QF = 2.5;
+    if ( kinetic_energy/CLHEP::MeV < 1 && kinetic_energy/CLHEP::MeV > 0.01 )
+     QF = 2.5 + 18.2*exp( -log(kinetic_energy/CLHEP::MeV)*log(kinetic_energy/CLHEP::MeV)/6. );
+    if ( kinetic_energy/CLHEP::MeV >= 1 && kinetic_energy/CLHEP::MeV <= 50 )
+     QF = 5.0 + 17.0*exp( -log(2.0*kinetic_energy/CLHEP::MeV)*log(2.0*kinetic_energy/CLHEP::MeV)/6. );
+    if ( kinetic_energy/CLHEP::MeV > 50 )
+     QF = 2.5 + 3.25*exp( -log(0.04*kinetic_energy/CLHEP::MeV)*log(0.04*kinetic_energy/CLHEP::MeV)/6. );
+   }
+/******************************************/
+
+//   if ( G4StrUtil::contains(name,"neutron")  )
+   if ( theTrack->GetDefinition() == G4Neutron::Definition()  )
+   {
+//    cout<<"str str1 "<<str<<" "<<str1<<" "<<name<<endl;
+    G4double ePre = step->GetPreStepPoint()->GetKineticEnergy();
+    G4double ePost = step->GetPostStepPoint()->GetKineticEnergy();
+    G4double deltaE = ePre - ePost;
+    const std::vector<const G4Track*>* secondaries = step->GetSecondaryInCurrentStep();
+    for (const auto* sec : *secondaries)
+    {
+     if ( sec->GetDefinition() == G4Neutron::NeutronDefinition())
+     {
+      deltaE -= sec->GetKineticEnergy();
+     }
+    }
+    if ( deltaE > 0 )
+    {
+     G4double edep1 = ((deltaE/CLHEP::eV)*e_SI)/(mass/kg);
+     man->FillNtupleIColumn(2,0,evId);
+     man->FillNtupleSColumn(2,1,str);
+     man->FillNtupleDColumn(2,2,edep1/nevents);
+     man->FillNtupleDColumn(2,3,edep1*QF/nevents);
+     man->AddNtupleRow(2);
+    }
+   }
+
+//   if ( theTrack->GetDefinition() == G4Neutron::Definition()  )
 //   {
-    //edep1 = -((step->GetDeltaEnergy()/CLHEP::eV)*e_SI)/(mass/kg);
-//    edep1 = (((step->GetPreStepPoint()->GetKineticEnergy()-step->GetPostStepPoint()->GetKineticEnergy())/CLHEP::eV)*e_SI)/(mass/kg);
+//    theTrack->SetTrackStatus(fKillTrackAndSecondaries);
 //   }
-   man->FillNtupleIColumn(1,0,evId);
-//   man->FillNtupleDColumn(1,1,(Energy/CLHEP::MeV));
-   man->FillNtupleDColumn(1,1,(kinetic_energy/CLHEP::MeV));
-   man->FillNtupleSColumn(1,2,str);
-   man->FillNtupleSColumn(1,3,name);
-//   man->FillNtupleSColumn(1,3,fTetData->GetMaterial(materialNo)->GetName());
-   man->FillNtupleDColumn(1,4,vector.z()/cm);
-   man->FillNtupleDColumn(1,5,(edepStep/CLHEP::MeV)/nevents);
-   man->FillNtupleDColumn(1,6,edep1/nevents);
-   man->FillNtupleDColumn(1,7,edep1*QF/nevents);
-   man->FillNtupleDColumn(1,8,cos(my_pos.angle(my_dir)));
-   man->FillNtupleDColumn(1,9,stepl/cm);
-//   man->FillNtupleDColumn(1,9,mystep/cm);
-   man->FillNtupleDColumn(1,10,L);
-   man->FillNtupleDColumn(1,11,QF);
-   man->FillNtupleIColumn(1,12,particleGun->GetCurrentSourceIndex());
-   man->AddNtupleRow(1);
-   fEventAction->AddEdep( edep1, edep1*QF, fTetData->GetMaterial(materialNo)->GetName(), vector.z() );
-   cout<<"copy materialNo mass mat name "<<copyNo<<" "<<materialNo<<" "<<OrganMass[materialNo]/kg
-   <<" "<<fTetData->GetMaterial(materialNo)->GetName()<<" "<<edepStep<<" "<<vector.z()<<" "<<mass/kg<<" "<<mass1/kg<<endl;
-   if ( G4StrUtil::contains(name,"neutron") )
-    cout<<"neutron "<<step->GetDeltaEnergy()/CLHEP::MeV<<" "<<QF<<endl;
+
+   if ( edepStep > 0 )
+   {
+    G4double edep1 = ((edepStep/CLHEP::eV)*e_SI)/(mass/kg);
+    man->FillNtupleIColumn(1,0,evId);
+    man->FillNtupleDColumn(1,1,(kinetic_energy/CLHEP::MeV));
+    man->FillNtupleSColumn(1,2,str);
+    man->FillNtupleSColumn(1,3,name);
+    man->FillNtupleDColumn(1,4,(edepStep/CLHEP::MeV)/nevents);
+    man->FillNtupleDColumn(1,5,edep1/nevents);
+    man->FillNtupleDColumn(1,6,edep1*QF/nevents);
+    man->FillNtupleDColumn(1,7,stepl/cm);
+    man->FillNtupleIColumn(1,8,particleGun->GetCurrentSourceIndex());
+    man->FillNtupleDColumn(1,9,particleGun->GetParticleEnergy());
+    man->FillNtupleDColumn(1,10,QF);
+    man->AddNtupleRow(1);
+    fEventAction->AddEdep( edep1, edep1*QF, fTetData->GetMaterial(materialNo)->GetName(), vector.z() );
+   }
   }
 
-/*******************************************************\
-  if ( G4StrUtil::contains(str1,"Layer")  )
-  {
-   mass = volume->GetLogicalVolume()->GetMass();
-   G4double edep1 = ((edepStep/CLHEP::eV)*e_SI)/(mass/kg);
-   man->FillNtupleIColumn(1,0,evId);
-//   man->FillNtupleDColumn(1,1,(Energy/CLHEP::MeV));
-   man->FillNtupleDColumn(1,1,(kinetic_energy/CLHEP::MeV));
-   man->FillNtupleSColumn(1,2,str1);
-   man->FillNtupleSColumn(1,3,name);
-//   man->FillNtupleSColumn(1,3,fTetData->GetMaterial(materialNo)->GetName());
-   man->FillNtupleDColumn(1,4,vector.z()/cm);
-   man->FillNtupleDColumn(1,5,(edepStep/CLHEP::MeV)/nevents);
-   man->FillNtupleDColumn(1,6,edep1/nevents);
-   man->FillNtupleDColumn(1,7,edep1*QF/nevents);
-   man->FillNtupleDColumn(1,8,cos(my_pos.angle(my_dir)));
-   man->FillNtupleDColumn(1,9,stepl/cm);
-//   man->FillNtupleDColumn(1,9,mystep/cm);
-   man->FillNtupleDColumn(1,10,L);
-   man->FillNtupleDColumn(1,11,QF);
-   man->FillNtupleIColumn(1,12,particleGun->GetCurrentSourceIndex());
-   man->AddNtupleRow(1);
-   fEventAction->AddEdep( edep1, edep1*QF, str1, vector.z() );
-   cout<<"mass edep str "<<mass/kg<<" "<<edepStep<<" "<<str1<<endl;
-  }
-\****************************************************/
   return;
 
 //  G4VPhysicalVolume* volume11
@@ -403,7 +365,7 @@ void MySteppingAction::UserSteppingAction(const G4Step* step)
 //   cout<<"z z edep edep name mass QF "<<vector.z()<<" "<<vector.z()/cm<<" "<<edepStep<<" "<<edepStep/CLHEP::MeV<<" "
 //   <<name<<" "<<mass/kg<<" "<<QF<<" "<<volume->GetName()<<endl;
 //  }
-//  if ( volume==detector->GetEye() || volume==detector->GetTestis() || volume==detector->GetSpleen() 
+//  if ( volume==detector->GetEye() || volume==detector->GetTestis() || volume==detector->GetSpleen()
 //       || volume==detector->GetBrain() || volume==detector->GetStomach() || volume==detector->GetWater() )
 //  {
 //   cout<<"z z edep edep name mass QF "<<vector.z()<<" "<<vector.z()/cm<<" "<<edepStep<<" "<<edepStep/CLHEP::MeV<<" "
@@ -452,7 +414,7 @@ void MySteppingAction::UserSteppingAction(const G4Step* step)
 //   cout<<"x y z name "<<vector.x()/cm<<" "<<vector.y()/cm<<" "<<vector.z()/cm<<" "<<volume->GetName()
 //   <<" "<<volume->GetLogicalVolume()->GetMass()/kg<<endl;
   }
-*/  
+*/
 //  if ( volume == detector->GetLiF() )
 /*
   if ( strcmp(volume->GetName(),"LiF")==0 || strcmp(volume->GetName(),"LiF1")==0 || strcmp(volume->GetName(),"LiF2")==0
@@ -530,7 +492,7 @@ void MySteppingAction::UserSteppingAction(const G4Step* step)
   if ( volume == detector->GetLiF() ) //dosimeter
   {
    if ( kinetic_energy/CLHEP::MeV > 0.00 )
-   { 
+   {
     G4AnalysisManager *man = G4AnalysisManager::Instance();
     mass = volume->GetLogicalVolume()->GetMass();
     G4double edep11 = ((edepStep/CLHEP::eV)*e_SI)/(mass/kg);
@@ -562,9 +524,9 @@ void MySteppingAction::UserSteppingAction(const G4Step* step)
 //   man->AddNtupleRow(1);
 //   G4double mass = detector->GetLiF()->GetLogicalVolume()->GetMass();
 //   cout<<"mass l l "<<G4BestUnit(mass,"Mass")<<" "<<G4BestUnit(stepl,"Length")<<" "<<stepl<<endl;
-//   fEventAction->AddEdep(edep, step, mass);   
+//   fEventAction->AddEdep(edep, step, mass);
 
-  
+
 /*
   G4double xi, yi, zi, xi_post, yi_post, zi_post, En, stepdist, xpr, ypr, zpr , zdist_fluence_pre, zdist_fluence_post;
   G4int i_z_dEdx,i_p_dEdx;
